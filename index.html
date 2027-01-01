@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personal Health Planner</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">P</div>
+        <div>
+          <div class="brand-title">Personal Planner</div>
+          <div class="brand-sub">Health · Routine · Research</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation">
+        <button class="nav-item active" data-view="today">
+          <span class="nav-dot"></span><span>Today</span>
+        </button>
+        <button class="nav-item" data-view="schedule">
+          <span class="nav-dot"></span><span>Schedule &amp; .ics</span>
+        </button>
+        <button class="nav-item" data-view="training">
+          <span class="nav-dot"></span><span>Training &amp; Library</span>
+        </button>
+        <button class="nav-item" data-view="nutrition">
+          <span class="nav-dot"></span><span>Nutrition &amp; Prices</span>
+        </button>
+        <button class="nav-item" data-view="research">
+          <span class="nav-dot"></span><span>Research Audit</span>
+        </button>
+        <button class="nav-item" data-view="profile">
+          <span class="nav-dot"></span><span>Profile &amp; Safety</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="/docs" target="_blank" rel="noopener" class="footer-link">REST API Docs (/docs)</a>
+        <a href="/discovery/index.html" target="_blank" rel="noopener" class="footer-link">Raw Discovery Library</a>
+        <div class="api-pill" id="api-status">Connecting…</div>
+        <div class="api-pill" id="sync-pill">Sync idle</div>
+      </div>
+    </aside>
+
+    <div class="mobile-bar">
+      <button class="icon-btn" id="menu-toggle" aria-label="Toggle menu">☰</button>
+      <span class="mobile-title">Personal Planner</span>
+      <span class="badge" id="mobile-mode-badge">…</span>
+    </div>
+
+    <main class="main-content">
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+      <!-- VIEW: TODAY -->
+      <section class="view active" id="view-today">
+        <header class="page-header">
+          <div>
+            <h1>Today</h1>
+            <p class="muted" id="today-subtitle">Loading profile &amp; daily objectives…</p>
+          </div>
+          <div id="today-mode-pill"></div>
+        </header>
+
+        <div id="safety-banners" class="stack-sm"></div>
+
+        <div class="kpi-grid" id="today-kpis"></div>
+
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head">
+              <h2>Next training session</h2>
+              <button class="link-btn" data-jump="training">Open Training →</button>
+            </div>
+            <div id="today-next-session" class="muted">Loading…</div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Daily nutrition preview</h2>
+              <button class="link-btn" data-jump="nutrition">Switch tier →</button>
+            </div>
+            <div id="today-nutrition-preview" class="muted">Loading…</div>
+          </article>
+        </div>
+
+        <div class="two-col">
+          <article class="card">
+            <h2>Quick daily check-in</h2>
+            <p class="hint">Adapts today's training &amp; sleep guidance automatically.</p>
+            <form id="checkin-form" class="form-grid">
+              <label>Date <input type="date" name="log_date" required></label>
+              <label>Sleep hours <input type="number" step="0.25" min="0" max="18" name="sleep_hours" placeholder="e.g. 7.5"></label>
+              <label>Fatigue (1–5) <input type="number" min="1" max="5" name="fatigue" placeholder="1 low · 5 high"></label>
+              <label>Stress (1–5) <input type="number" min="1" max="5" name="stress" placeholder="1 low · 5 high"></label>
+              <label class="checkbox-row"><input type="checkbox" name="symptoms_chest"> Chest symptoms today</label>
+              <label class="checkbox-row"><input type="checkbox" name="symptoms_neck"> Neck/cervical pain today</label>
+              <div class="full-span">
+                <button type="submit" class="btn primary">Save check-in</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <h2>Log morning weight</h2>
+            <p class="hint">Powers the 7-day &amp; 14-day rolling trend for calorie adjustments.</p>
+            <form id="weight-form" class="form-grid">
+              <label>Date <input type="date" name="log_date" required></label>
+              <label>Weight (kg) <input type="number" step="0.1" min="30" max="300" name="weight_kg" placeholder="89.0" required></label>
+              <label>Waist (cm, optional) <input type="number" step="0.5" min="40" max="200" name="waist_cm" placeholder="optional"></label>
+              <label>Notes <input type="text" name="notes" placeholder="Morning fasted"></label>
+              <div class="full-span">
+                <button type="submit" class="btn primary">Save weight</button>
+              </div>
+            </form>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h2 id="today-schedule-title">Today's schedule</h2>
+            <button class="link-btn" data-jump="schedule">Edit week &amp; export .ics →</button>
+          </div>
+          <div id="today-schedule-health" class="pill-row"></div>
+          <div id="today-schedule-list" class="timeline-compact"></div>
+        </article>
+      </section>
+
+      <!-- VIEW: SCHEDULE & .ICS -->
+      <section class="view" id="view-schedule">
+        <header class="page-header">
+          <div>
+            <h1>Schedule &amp; .ics</h1>
+            <p class="muted">Timezone-safe calendar export (America/Mexico_City). Gym blocks dynamically reflect your rotation or safety gate.</p>
+          </div>
+          <button id="export-ics-btn" class="btn primary">Download weekly .ics</button>
+        </header>
+
+        <article class="card">
+          <h2>Weekly day-type assignment</h2>
+          <p class="hint">Set 2–3 office days as Day 2. Day 1 is WFH + morning gym; Day 3 is weekend review &amp; meal prep.</p>
+          <div class="form-grid cols-4" id="week-controls">
+            <label>Week begins (Monday)
+              <input type="date" id="week-start-input">
+            </label>
+          </div>
+          <div class="form-grid cols-4" id="day-selects"></div>
+          <div class="btn-row">
+            <button id="save-week-btn" class="btn secondary">Save weekly plan to DB</button>
+          </div>
+        </article>
+
+        <div class="three-col" id="day-templates-grid"></div>
+      </section>
+
+      <!-- VIEW: TRAINING & LIBRARY -->
+      <section class="view" id="view-training">
+        <header class="page-header">
+          <div>
+            <h1>Training &amp; Library</h1>
+            <p class="muted">Unified Sessions A–D + Optional 5, adapted live by clearance and recovery rules.</p>
+          </div>
+          <span class="badge" id="training-next-badge">Next: —</span>
+        </header>
+
+        <div id="training-safety-note"></div>
+
+        <div class="two-col" id="sessions-grid"></div>
+
+        <div class="two-col">
+          <article class="card">
+            <h2>Log completed / modified session</h2>
+            <form id="training-log-form" class="form-grid">
+              <label>Date <input type="date" name="log_date" required></label>
+              <label>Session
+                <select name="session_code" id="log-session-select">
+                  <option value="A">Session A — Lower-body</option>
+                  <option value="B">Session B — Upper-body</option>
+                  <option value="C">Session C — Aerobic base</option>
+                  <option value="D">Session D — Hyrox technique</option>
+                  <option value="OPT">Optional — Enjoyable movement</option>
+                </select>
+              </label>
+              <label>Status
+                <select name="status">
+                  <option value="completed">Completed</option>
+                  <option value="modified">Modified (lighter/swapped)</option>
+                  <option value="skipped">Skipped</option>
+                </select>
+              </label>
+              <label>RPE (1–10) <input type="number" min="1" max="10" name="rpe" placeholder="6"></label>
+              <label class="checkbox-row"><input type="checkbox" name="chest_symptom"> Chest symptom</label>
+              <label class="checkbox-row"><input type="checkbox" name="neck_symptom"> Neck symptom</label>
+              <label class="full-span">Notes <input type="text" name="notes" placeholder="Loads, reps, energy…"></label>
+              <div class="full-span">
+                <button type="submit" class="btn primary">Log session</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <h2>Recent training logs</h2>
+            <div id="training-logs-list" class="muted">No sessions logged yet.</div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Movement library</h2>
+            <label class="inline-filter">
+              <input type="checkbox" id="filter-neck-safe"> Neck-safe only
+            </label>
+          </div>
+          <div id="exercise-library-grid" class="three-col"></div>
+        </article>
+      </section>
+
+      <!-- VIEW: NUTRITION & PRICES -->
+      <section class="view" id="view-nutrition">
+        <header class="page-header">
+          <div>
+            <h1>Nutrition &amp; Market Prices</h1>
+            <p class="muted">Adaptive targets + 3-tier ingredient recommendations (cheap / medium / expensive) backed by temporal MXN market prices.</p>
+          </div>
+          <div class="segmented" id="tier-switcher" role="group" aria-label="Budget tier">
+            <button data-tier="cheap" class="seg-btn active">Cheap</button>
+            <button data-tier="medium" class="seg-btn">Medium</button>
+            <button data-tier="expensive" class="seg-btn">Expensive</button>
+            <button data-tier="mixed" class="seg-btn">Mixed</button>
+          </div>
+        </header>
+
+        <div class="kpi-grid" id="nutrition-kpis"></div>
+        <article class="card subtle" id="nutrition-guidance"></article>
+
+        <!-- HIGH PRIORITY: Macro Tuning Solver Controls -->
+        <article class="card">
+          <div class="card-head">
+            <h2>Macro tuner &amp; constraint solver</h2>
+            <div class="btn-row compact">
+              <span class="badge" id="solver-score-badge">Score: —</span>
+              <span class="badge muted" id="solver-meta-badge">numpy-coordinate-descent</span>
+            </div>
+          </div>
+          <p class="hint">Tunes all 4 meal servings (snapped to realistic <code>step_g</code>) to match your kcal, protein, carbs, fat, and fiber inside your chosen budget tier. Lock or exclude ingredients directly on any meal card below.</p>
+          <form id="optimizer-form" class="form-grid cols-4">
+            <label>Optimize for
+              <select name="optimize_for" id="opt-mode">
+                <option value="balanced">Balanced (cost + macros)</option>
+                <option value="min_cost">Minimum MXN cost</option>
+                <option value="macro_precision">Strict macro precision</option>
+              </select>
+            </label>
+            <label>Target kcal <input type="number" step="10" name="target_kcal" id="opt-kcal" placeholder="auto"></label>
+            <label>Protein (g) <input type="number" step="1" name="target_protein_g" id="opt-protein" placeholder="auto"></label>
+            <label>Carbs (g) <input type="number" step="1" name="target_carbs_g" id="opt-carbs" placeholder="auto"></label>
+            <label>Fat (g) <input type="number" step="1" name="target_fat_g" id="opt-fat" placeholder="auto"></label>
+            <label>Fiber min (g) <input type="number" step="1" name="target_fiber_min_g" id="opt-fib-min" placeholder="25"></label>
+            <label>Fiber max (g) <input type="number" step="1" name="target_fiber_max_g" id="opt-fib-max" placeholder="35"></label>
+            <div class="align-end btn-row compact">
+              <button type="submit" class="btn primary">Run optimizer</button>
+              <button type="button" id="save-snapshot-btn" class="btn secondary">Save plan</button>
+              <button type="button" id="reset-locks-btn" class="btn secondary">Clear locks</button>
+            </div>
+          </form>
+          <div id="solver-warnings" class="stack-sm" style="margin-top:10px"></div>
+        </article>
+
+        <!-- Daily Eaten vs Planned -->
+        <article class="card">
+          <div class="card-head">
+            <h2>Today's eaten vs. planned macros</h2>
+            <span class="muted" id="eaten-summary-meta">0 meals logged</span>
+          </div>
+          <div id="eaten-vs-planned"></div>
+        </article>
+
+        <div class="two-col" id="meals-grid"></div>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>7-day grocery list (<span id="grocery-tier-label">cheap</span>)</h2>
+            <strong id="grocery-weekly-total">—</strong>
+          </div>
+          <p class="hint">Converts cooked/served meal grams back to real market <strong>purchase kg</strong> using each ingredient's <code>yield_factor</code> (e.g., dry rice &amp; beans).</p>
+          <div class="table-wrap">
+            <table id="grocery-table">
+              <thead>
+                <tr>
+                  <th>Ingredient</th>
+                  <th>Tier</th>
+                  <th>Basis / Yield</th>
+                  <th class="num">Served kg</th>
+                  <th class="num">Buy kg/L</th>
+                  <th class="num">Unit MXN</th>
+                  <th class="num">Weekly MXN</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- MEDIUM PRIORITY: Market Ingestion & Anomalies -->
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head">
+              <h2>Market CSV import</h2>
+              <span class="badge info">POST /market/import-csv</span>
+            </div>
+            <p class="hint">Paste daily prices with header <code>slug,price_mxn,source_name</code>. Duplicate day+source quotes are skipped automatically.</p>
+            <form id="csv-import-form">
+              <textarea id="csv-import-text" rows="4" placeholder="slug,price_mxn,source_name&#10;eggs-white,46,tianguis&#10;chicken-breast,108,mercado"></textarea>
+              <div class="btn-row">
+                <button type="submit" class="btn primary">Import CSV prices</button>
+              </div>
+            </form>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h2>Price freshness &amp; anomalies</h2>
+              <span class="badge warning" id="anomalies-badge">—</span>
+            </div>
+            <div id="anomalies-panel" class="muted">Loading…</div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>Ingredient price catalog (temporal DB)</h2>
+            <div class="btn-row compact">
+              <select id="ing-tier-filter" aria-label="Filter ingredient tier">
+                <option value="">All tiers</option>
+                <option value="cheap">Cheap</option>
+                <option value="medium">Medium</option>
+                <option value="expensive">Expensive</option>
+              </select>
+              <select id="ing-cat-filter" aria-label="Filter ingredient category">
+                <option value="">All categories</option>
+                <option value="protein">Protein</option>
+                <option value="carb">Carb</option>
+                <option value="produce">Produce</option>
+                <option value="dairy">Dairy</option>
+                <option value="fat">Fat</option>
+              </select>
+            </div>
+          </div>
+          <p class="hint">Prices seed from 2026 CDMX / Estado de México market references (tianguis, Central de Abasto, supermarket). Update any row daily or push via <code>POST /api/market-prices/bulk</code>.</p>
+          <div class="table-wrap">
+            <table id="ingredients-table">
+              <thead>
+                <tr>
+                  <th>Ingredient</th>
+                  <th>Tier</th>
+                  <th>Cat</th>
+                  <th class="num">Prot / 100g</th>
+                  <th class="num">MXN / unit</th>
+                  <th class="num">MXN / 30g prot</th>
+                  <th>Source / Date</th>
+                  <th>Update price</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Add new ingredient</h2>
+          <form id="add-ingredient-form" class="form-grid cols-4">
+            <label>Name (EN) <input type="text" name="name" required placeholder="Sardines in tomato"></label>
+            <label>Name (ES) <input type="text" name="name_es" required placeholder="Sardinas"></label>
+            <label>Category
+              <select name="category">
+                <option value="protein">protein</option>
+                <option value="carb">carb</option>
+                <option value="produce">produce</option>
+                <option value="dairy">dairy</option>
+                <option value="fat">fat</option>
+              </select>
+            </label>
+            <label>Price tier
+              <select name="price_tier">
+                <option value="cheap">cheap</option>
+                <option value="medium">medium</option>
+                <option value="expensive">expensive</option>
+              </select>
+            </label>
+            <label>kcal / 100g <input type="number" step="1" name="kcal_per_100g" required value="150"></label>
+            <label>Protein / 100g <input type="number" step="0.1" name="protein_per_100g" required value="20"></label>
+            <label>Carbs / 100g <input type="number" step="0.1" name="carbs_per_100g" required value="0"></label>
+            <label>Fat / 100g <input type="number" step="0.1" name="fat_per_100g" required value="7"></label>
+            <label>Fiber / 100g <input type="number" step="0.1" name="fiber_per_100g" value="0"></label>
+            <label>Price (MXN/kg) <input type="number" step="0.5" name="price_mxn" required placeholder="85"></label>
+            <label>Market source <input type="text" name="source_name" value="tianguis"></label>
+            <div class="align-end">
+              <button type="submit" class="btn primary">Add ingredient</button>
+            </div>
+          </form>
+        </article>
+      </section>
+
+      <!-- VIEW: RESEARCH AUDIT -->
+      <section class="view" id="view-research">
+        <header class="page-header">
+          <div>
+            <h1>Research Audit (40 Primary Records)</h1>
+            <p class="muted">Every documented article verified online against PubMed and linked to active planner rules.</p>
+          </div>
+          <div class="btn-row compact">
+            <select id="res-topic-filter" aria-label="Filter topic">
+              <option value="">All topics</option>
+              <option value="nutrition">Nutrition</option>
+              <option value="biomechanics-strength">Biomechanics &amp; Strength</option>
+              <option value="sleep-recovery">Sleep &amp; Recovery</option>
+              <option value="leisure-scheduling">Leisure &amp; Scheduling</option>
+            </select>
+            <select id="res-status-filter" aria-label="Filter audit status">
+              <option value="">All statuses</option>
+              <option value="verified">Verified</option>
+              <option value="corrected">Corrected</option>
+              <option value="verified-with-note">Verified (note)</option>
+              <option value="unverified-pmid">Unverified PMID</option>
+            </select>
+          </div>
+        </header>
+
+        <div class="kpi-grid" id="research-kpis"></div>
+
+        <article class="card">
+          <div class="table-wrap">
+            <table id="research-table">
+              <thead>
+                <tr>
+                  <th>Topic</th>
+                  <th>#</th>
+                  <th>Study / Record</th>
+                  <th>Level</th>
+                  <th>Status</th>
+                  <th>Audit notes &amp; planner link</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- VIEW: PROFILE & SAFETY -->
+      <section class="view" id="view-profile">
+        <header class="page-header">
+          <div>
+            <h1>Profile &amp; Safety</h1>
+            <p class="muted">Personal metrics and clinical clearance flags that drive the rules engine.</p>
+          </div>
+        </header>
+
+        <div class="two-col">
+          <article class="card">
+            <h2>Medical clearance status</h2>
+            <p class="hint">Keep unchecked until evaluated by a clinician / physiotherapist. Changing these immediately adapts training &amp; <code>.ics</code> export.</p>
+            <form id="clearance-form" class="form-grid">
+              <label class="checkbox-row full-span">
+                <input type="checkbox" name="cardio_cleared">
+                <span><strong>Cardiac / exertional clearance granted</strong> (allows Sessions A–D)</span>
+              </label>
+              <label class="checkbox-row full-span">
+                <input type="checkbox" name="cervical_cleared">
+                <span><strong>Cervical spine clearance granted</strong> (allows loaded carries &amp; goblet squats)</span>
+              </label>
+              <label class="full-span">Last clinical review date
+                <input type="date" name="last_clinical_review">
+              </label>
+              <label class="full-span">Notes
+                <input type="text" name="notes" placeholder="Clinician notes…">
+              </label>
+              <div class="full-span">
+                <button type="submit" class="btn primary">Save clearance flags</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <h2>Personal baseline &amp; nutrition parameters</h2>
+            <form id="profile-form" class="form-grid">
+              <label>Age <input type="number" name="age" min="14" max="110"></label>
+              <label>Height (cm) <input type="number" step="0.5" name="height_cm"></label>
+              <label>Weight (kg) <input type="number" step="0.1" name="weight_kg"></label>
+              <label>Location <input type="text" name="location"></label>
+              <label>Baseline kcal/day <input type="number" name="baseline_kcal" min="1200" max="5500"></label>
+              <label>Protein target (g/kg) <input type="number" step="0.05" name="protein_g_per_kg" min="0.8" max="3.0"></label>
+              <label>Fiber min (g) <input type="number" name="fiber_min_g"></label>
+              <label>Fiber max (g) <input type="number" name="fiber_max_g"></label>
+              <label class="checkbox-row full-span">
+                <input type="checkbox" name="creatine_enabled"> Creatine monohydrate note enabled (discuss with clinician)
+              </label>
+              <div class="full-span">
+                <button type="submit" class="btn primary">Save profile</button>
+              </div>
+            </form>
+          </article>
+        </div>
+
+        <!-- MEDIUM PRIORITY: Data Governance & Backups -->
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head">
+              <h2>Data governance &amp; backups</h2>
+              <span class="badge info">SQLite + SHA-256</span>
+            </div>
+            <p class="hint">Export portable user data or create verified local snapshots in <code>data/backups/</code>.</p>
+            <div class="btn-row">
+              <button type="button" id="export-json-btn" class="btn secondary">Export JSON</button>
+              <button type="button" id="export-csv-btn" class="btn secondary">Export CSV (.zip)</button>
+              <button type="button" id="create-backup-btn" class="btn primary">Create backup</button>
+            </div>
+            <div id="backups-list" style="margin-top:12px" class="muted">No backups yet.</div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Retention policy</h2>
+              <button type="button" id="purge-dryrun-btn" class="btn secondary xs">Preview purge</button>
+            </div>
+            <form id="retention-form" class="form-grid">
+              <label>Raw check-ins (days) <input type="number" name="raw_checkin_retention_days" min="7" max="3650"></label>
+              <label>Market prices (days) <input type="number" name="raw_price_retention_days" min="30" max="3650"></label>
+              <label class="full-span">Backups to keep <input type="number" name="auto_backup_keep_count" min="1" max="100"></label>
+              <div class="full-span">
+                <button type="submit" class="btn primary">Save retention policy</button>
+              </div>
+            </form>
+            <div id="purge-preview" class="hint" style="margin-top:10px"></div>
+          </article>
+        </div>
+
+        <!-- LOW PRIORITY: Adaptive Feedback Suggestions -->
+        <article class="card">
+          <div class="card-head">
+            <h2>Adaptive feedback suggestions</h2>
+            <button type="button" id="evaluate-feedback-btn" class="btn secondary xs">Evaluate last 7 days</button>
+          </div>
+          <p class="hint">Explicit reviewable recommendations based on sleep, fatigue, symptoms, and skipped sessions (never mutates your schedule silently).</p>
+          <div id="feedback-list" class="muted">No pending suggestions.</div>
+        </article>
+
+        <article class="card subtle">
+          <h2>Local REST API &amp; temporal DB</h2>
+          <p class="muted">SQLite database lives locally at <code>data/planner.db</code> (ignored by git). Explore all versioned <code>/api/v1</code> endpoints in <a href="/docs" target="_blank" rel="noopener">FastAPI interactive docs (/docs)</a>.</p>
+          <div class="btn-row">
+            <button type="button" id="rerun-onboarding-btn" class="btn secondary">Re-run onboarding wizard</button>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Persistent 4-Step Onboarding Wizard -->
+  <div class="onboarding-overlay" id="onboarding-overlay" role="dialog" aria-modal="true" aria-label="Personal Planner Setup">
+    <div class="onboarding-card">
+      <div class="card-head" style="margin-bottom:4px">
+        <div>
+          <h1 style="font-size:1.35rem">Welcome — let's personalize your planner</h1>
+          <p class="muted">Brief setup for your daily macros &amp; weekly routine. Progress saves automatically even if you disconnect.</p>
+        </div>
+        <span class="badge info" id="onb-sync-status">Ready</span>
+      </div>
+
+      <div class="onb-steps" id="onb-step-indicators">
+        <div class="onb-step-pill active" data-step="1">1 · Basics &amp; Goal</div>
+        <div class="onb-step-pill" data-step="2">2 · Macros &amp; Budget</div>
+        <div class="onb-step-pill" data-step="3">3 · Routine</div>
+        <div class="onb-step-pill" data-step="4">4 · Safety &amp; Review</div>
+      </div>
+
+      <form id="onboarding-form" novalidate>
+        <!-- Step 1 -->
+        <div class="onb-pane active" data-pane="1">
+          <div class="form-grid">
+            <label>Name / label <input type="text" id="onb-name" placeholder="Your name"></label>
+            <label>Primary goal
+              <select id="onb-goal">
+                <option value="recomposition">Body recomposition (lose fat, keep/build muscle)</option>
+                <option value="fat_loss">Fat loss (capped ≤500 kcal deficit)</option>
+                <option value="maintenance">Maintenance &amp; performance</option>
+                <option value="lean_gain">Lean muscle gain</option>
+              </select>
+            </label>
+            <label>Age <input type="number" id="onb-age" min="14" max="110" placeholder="e.g. 23"></label>
+            <label>Sex (for BMR equation)
+              <select id="onb-sex">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other / prefer neutral</option>
+              </select>
+            </label>
+            <label>Height (cm) <input type="number" step="0.5" id="onb-height" placeholder="e.g. 178"></label>
+            <label>Weight (kg) <input type="number" step="0.1" id="onb-weight" placeholder="e.g. 89"></label>
+            <label class="full-span">Location <input type="text" id="onb-location" placeholder="e.g. Estado de México"></label>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="onb-pane" data-pane="2">
+          <div class="form-grid">
+            <label>Activity level
+              <select id="onb-activity">
+                <option value="sedentary">Sedentary (desk, little exercise)</option>
+                <option value="light">Light (1–2 easy sessions/wk)</option>
+                <option value="moderate" selected>Moderate (3–4 sessions/wk)</option>
+                <option value="very_active">Very active (5+ intense sessions/wk)</option>
+              </select>
+            </label>
+            <label>Protein target (g/kg body weight)
+              <select id="onb-protein-kg">
+                <option value="1.5">1.5 g/kg (evidence strength plateau — PMID:36057893)</option>
+                <option value="1.8" selected>1.8 g/kg (practical recomposition target)</option>
+                <option value="2.0">2.0 g/kg (higher satiety / lean preservation)</option>
+              </select>
+            </label>
+            <label>Meals per day
+              <select id="onb-meals">
+                <option value="3">3 meals/day</option>
+                <option value="4" selected>4 meals/day (even protein split)</option>
+                <option value="5">5 meals/day (incl. extra snack)</option>
+              </select>
+            </label>
+            <label>Default market budget tier
+              <select id="onb-tier">
+                <option value="cheap">Cheap (tianguis / bulk staples)</option>
+                <option value="medium">Medium (mercado + lean staples)</option>
+                <option value="expensive">Expensive (premium cuts / convenience)</option>
+                <option value="mixed">Mixed (flexible)</option>
+              </select>
+            </label>
+            <label class="full-span">Macro optimizer priority
+              <select id="onb-opt-mode">
+                <option value="balanced" selected>Balanced (cost + macro accuracy)</option>
+                <option value="min_cost">Minimum MXN cost</option>
+                <option value="macro_precision">Strict macro precision</option>
+              </select>
+            </label>
+          </div>
+          <div style="margin-top:14px">
+            <label>Dietary exclusions (optional quick chips)</label>
+            <div class="chip-group" id="onb-exclusion-chips">
+              <button type="button" class="toggle-chip" data-excl="no_fish">No fish</button>
+              <button type="button" class="toggle-chip" data-excl="no_dairy">No dairy</button>
+              <button type="button" class="toggle-chip" data-excl="no_beef_pork">No beef/pork</button>
+              <button type="button" class="toggle-chip" data-excl="no_peanuts">No peanuts</button>
+              <button type="button" class="toggle-chip" data-excl="no_legumes">No legumes</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="onb-pane" data-pane="3">
+          <div class="form-grid">
+            <label>Target wake time <input type="time" id="onb-wake" value="05:00"></label>
+            <label>Target bedtime <input type="time" id="onb-bed" value="21:00"></label>
+            <label>One-way office commute (min) <input type="number" id="onb-commute" min="0" max="240" placeholder="e.g. 90"></label>
+            <label>Training days per week
+              <select id="onb-train-days">
+                <option value="2">2 days/wk</option>
+                <option value="3">3 days/wk</option>
+                <option value="4" selected>4 days/wk</option>
+                <option value="5">5 days/wk</option>
+              </select>
+            </label>
+            <label>Preferred training window
+              <select id="onb-train-window">
+                <option value="morning" selected>Morning (&lt;14:00 — sleep benefit, PMID:36116773)</option>
+                <option value="midday">Midday (11:00–15:00)</option>
+                <option value="evening">Evening (&gt;16:00)</option>
+              </select>
+            </label>
+            <label>Equipment access
+              <select id="onb-equipment">
+                <option value="full_gym" selected>Full gym (machines + free weights)</option>
+                <option value="dumbbells_only">Dumbbells / basic bench</option>
+                <option value="home_minimal">Home / bodyweight minimal</option>
+              </select>
+            </label>
+          </div>
+          <div style="margin-top:14px">
+            <label>Office / commute days (assigned as Day 2 recovery)</label>
+            <div class="chip-group" id="onb-office-chips">
+              <button type="button" class="toggle-chip" data-day="0">Mon</button>
+              <button type="button" class="toggle-chip" data-day="1">Tue</button>
+              <button type="button" class="toggle-chip" data-day="2">Wed</button>
+              <button type="button" class="toggle-chip" data-day="3">Thu</button>
+              <button type="button" class="toggle-chip" data-day="4">Fri</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="onb-pane" data-pane="4">
+          <div class="stack-sm">
+            <label class="checkbox-row"><input type="checkbox" id="onb-chest-sym"> I experience exertional chest symptoms (pressure, shortness of breath, dizziness)</label>
+            <label class="checkbox-row"><input type="checkbox" id="onb-neck-pain"> I currently have cervical / neck pain with loading or carries</label>
+            <label class="checkbox-row"><input type="checkbox" id="onb-cardio-cleared"> A clinician has cleared me for moderate/vigorous exercise</label>
+            <label class="checkbox-row"><input type="checkbox" id="onb-cervical-cleared"> A clinician/physio has cleared loaded carries &amp; squats</label>
+            <label>Clinical notes (optional) <input type="text" id="onb-clinical-notes" placeholder="Optional notes…"></label>
+          </div>
+          <div class="onb-preview-box" id="onb-preview-box">
+            <strong>Your personalized macro &amp; routine preview</strong>
+            <p class="hint" style="margin:6px 0 0">Fill in age, height, and weight to compute your preview.</p>
+          </div>
+        </div>
+
+        <div class="onb-footer">
+          <div class="btn-row compact">
+            <button type="button" id="onb-back-btn" class="btn secondary">← Back</button>
+            <button type="button" id="onb-skip-btn" class="btn secondary">Save &amp; resume later</button>
+          </div>
+          <div class="btn-row compact">
+            <button type="button" id="onb-next-btn" class="btn primary">Next →</button>
+            <button type="submit" id="onb-finish-btn" class="btn primary" style="display:none">Finish &amp; start planner</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>
