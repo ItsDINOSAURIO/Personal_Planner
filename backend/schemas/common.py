@@ -11,6 +11,7 @@ class HealthResponse(BaseModel):
     version: str
     today: str
     env: str
+    db_dialect: str = "sqlite"
 
 
 class MessageResponse(BaseModel):

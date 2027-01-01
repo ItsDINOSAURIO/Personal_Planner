@@ -3,6 +3,9 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+!.env.dev.example
+!.env.pre.example
+!.env.pro.example
 node_modules/
 dist/
 .vercel/
@@ -14,3 +17,6 @@ data/*.db-journal
 data/*.db-wal
 data/*.db-shm
 data/backups/
+data/dev/
+data/pre/
+data/pro/

@@ -5,8 +5,12 @@ Local-first, **layered FastAPI + SQLite + Minimalist Sidebar SPA** featuring con
 ## Quick start (Windows)
 
 ```powershell
-.\start.ps1
+.\start.ps1 -Env dev   # port 8000 · data/dev/planner_dev.db
+.\start.ps1 -Env pre   # port 8001 · data/pre/planner_pre.db
+.\start.ps1 -Env pro   # port 8002 · data/pro/planner_pro.db
 ```
+
+See [docs/database-architecture.md](docs/database-architecture.md) for the SQLAlchemy 2.0 + Alembic ORM rationale, visual Mermaid ER diagram, and graphical DB connection guides (DBeaver / DB Browser / VS Code).
 
 Open:
 - **Planner UI:** `http://127.0.0.1:8000`
