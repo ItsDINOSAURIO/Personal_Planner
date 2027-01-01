@@ -21,4 +21,5 @@ def health_check() -> HealthResponse:
         version=s.app_version,
         today=date.today().isoformat(),
         env=s.env,
+        db_dialect=s.db_dialect,
     )
